@@ -57,6 +57,8 @@ Note được phóng to đến mức vẫn đọc rõ khi ảnh bị thu về `m
 
 **Nguồn ảnh probe.** Tô Minh Thành tự chụp cả ba ảnh probe. Ảnh `probe_damage` và `probe_invoice` không hiển thị tên cá nhân, số điện thoại, địa chỉ hoặc số tài khoản.
 
+Theo xác nhận của người chuẩn bị dữ liệu, vùng số nhà trong ảnh `probe_pod` đã được xử lý bằng Gaussian blur. Số nhà vẫn đọc được trên bản ảnh dùng để đánh giá. Vùng này nằm ngoài gold box khoanh kiện hàng.
+
 ## 2. Convention Probe
 
 Mục tiêu: đo xem Qwen3-VL-4B trên endpoint của nhóm trả box theo thang và thứ tự trục nào, thay vì đoán theo tài liệu.
