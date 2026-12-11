@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | 2 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py`, `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe và chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
-| 3 | Nguyễn Hoàng Cương | TODO | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
+| 3 | Nguyễn Hoàng Cương | 2A202603568 | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | 4 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
 
 Data & Probe Lead viết `src/lab25/geometry.py` (kể cả `wilson_ci`) và Bước 3. Core Pipeline Lead viết `enforce_consistency`, chạy main/overlay, và soạn mục 7 (ca chữ viết tay) của report. Stress Test & QA Lead viết `DEFENDED_SYSTEM_PROMPT` và các mục còn lại của report.
@@ -30,6 +30,27 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - **Đóng góp** — Triển khai `Qwen/Qwen3-VL-4B-Instruct` trên Colab T4 và mở endpoint qua ngrok. Kiểm tra kết nối từ PowerShell bằng lệnh `ping`. Chuẩn bị ảnh `submission/images/sweep/sweep_damage.jpg`, cài `find_sweet_spot` trong `src/lab25/sweep.py` và chạy đạt năm kiểm thử liên quan đến sweep.
 - **Phương pháp đánh giá** — Chọn mức `max_pixels` thấp nhất mà box dự đoán vẫn đạt IoU ≥ 0,5 với gold box. So sánh các mức trên cùng ảnh và cùng prompt để giữ nhất quán điều kiện thí nghiệm.
 - **Sự cố và cách xử lý** — Bổ sung các thư viện từ `requirements.txt` khi PowerShell báo thiếu Pillow. Chạy lại `ping` và xác nhận model trả `pong` qua endpoint.
+
+## NguyenHoangCuong-2A202603568
+
+- **Vai trò:** Core Pipeline Lead.
+- **Phần đã làm (file / commit):**
+  - `src/lab25/pipeline.py`: `enforce_consistency` — chuẩn hoá decision và lý do abstain; model abstain thì ép `ABSTAIN`, lý do hợp lệ (mặc định `MISSING_EVIDENCE`), box `null`; decision không hợp lệ, box thiếu hoặc box sai theo `box_errors` thì ép `ABSTAIN` + `MISSING_EVIDENCE` và ghi `consistency_fix`; box hợp lệ được làm tròn thành số nguyên rồi kiểm tra lại (commit `799c7a0`).
+  - `src/lab25/overlay.py`: `norm1000_to_pixels` (có clip) và `draw_overlay` — vẽ gold xanh lá và pred đỏ kèm nhãn, nét dày theo kích thước ảnh, caption trên nền đen (commit `799c7a0`).
+  - 3 ảnh main tự chụp: `dmg_01.jpg`, `pod_01.jpg`, `inv_01.jpg`. Làm mờ PII trên nhãn vận đơn của `pod_01` và địa chỉ, số điện thoại trên `inv_01`, xoá EXIF, rồi gán gold bằng `annotate_boxes.py` (commit `1fb85a7`).
+  - Chạy `run_lab.py main` và `overlays` trên endpoint thật: `predictions_main.jsonl`, 3 overlay và 3 trace nối tiếp chuỗi hash (commit `62ebbaa`).
+  - Báo cáo mục 4 (bảng từng ảnh, mIoU, IoU@0.5, Decision Accuracy, Strict Joint Pass kèm Wilson CI) và mục 7 (ca `pod_01`) (commit `eba671c`).
+- **Điều đã hiểu được:**
+  - Một quyết định đúng chưa chắc có bằng chứng đúng, và ngược lại. Ở `dmg_01` box đúng chỗ (IoU 0,709) nhưng model kết luận không có hư hại; ở `inv_01` cả quyết định lẫn box đều đạt. Vì vậy cần đo cả IoU lẫn decision, không chỉ một trong hai.
+  - Lớp `enforce_consistency` biến lỗi định dạng thành ABSTAIN có ghi lý do thay vì để prediction sai schema lọt qua; chạy thật cả ba ảnh đều không cần sửa (`consistency_fix = null`).
+  - Vùng bằng chứng nhỏ viết tay (chữ ký ở `pod_01`, khoảng 0,4% diện tích) khó định vị hơn nhiều so với vùng lớn hoặc chữ in rõ. Bảng sweep trên ảnh khác không cho thấy tăng `max_pixels` tự sửa được lỗi này, nên không kết luận nguyên nhân chỉ do độ phân giải.
+  - Làm mờ PII có thể làm thay đổi bằng chứng mà model nhìn thấy: nhãn vận đơn bị pixelate nên câu trả lời "no delivery slip is visible" có thể chịu ảnh hưởng một phần. Phải ghi rõ yếu tố gây nhiễu này trong báo cáo.
+  - Wilson CI với N = 3 rất rộng (ví dụ 1/3 cho khoảng 0,06–0,79), nên chỉ dùng để minh hoạ.
+  - `raw_traces.jsonl` là chuỗi hash: phải `git pull` trước khi chạy, chỉ một máy ghi một lúc và push ngay sau khi chạy.
+- **Khó khăn và cách xử lý:**
+  - Nhiều ảnh tìm trên mạng hoặc ảnh chụp màn hình có khuôn mặt, toạ độ GPS hoặc thông tin giao hàng của người khác, không dùng được cho repo công khai. Đã chọn lại ảnh tự chụp, làm mờ PII rồi mới gán nhãn.
+  - Ảnh chữ ký ở `pod_01` nhỏ nên gold box chỉ khoảng 0,42% diện tích, sát ngưỡng tối thiểu 0,002. Đã kiểm tra bằng overlay trước khi gán nhãn.
+  - `box_errors` do Thành viết nên `enforce_consistency` chưa chạy được với test thật. Đã kiểm thử tạm bằng một hàm thay thế, rồi chạy lại các test public sau khi Thành đẩy mã.
 
 ## HoVaTen-MSSV
 
