@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
-| Nguyễn Hoàng Cương | TODO | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
+| Nguyễn Hoàng Cương | 2A202603568 | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
 
 ## 1. Dataset (BYOD)
