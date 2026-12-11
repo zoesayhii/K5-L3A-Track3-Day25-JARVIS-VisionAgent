@@ -12,7 +12,7 @@
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
 | 1 | TODO | TODO | Infra & Sweep Lead | TODO |
-| 2 | TODO | TODO | Data & Probe Lead | TODO |
+| 2 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py`, `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe và chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | 3 | TODO | TODO | Core Pipeline Lead | TODO |
 | 4 | TODO | TODO | Stress Test & QA Lead | TODO |
 
@@ -32,3 +32,33 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 - Phần đã làm (file / commit):
 - Điều đã hiểu được:
 - Khó khăn và cách xử lý:
+
+## ToMinhThanh-2A202603439
+
+- **Vai trò:** Data & Probe Lead.
+- **Phần đã làm (file / commit):**
+  - `src/lab25/geometry.py`: `iou`, `box_errors`, `prediction_errors`, `wilson_ci`. Làm `box_errors` đầu tiên để cả nhóm
+    lưu được gold box (commit `d00883a`).
+  - `src/lab25/probe.py`: `convert_with`, `infer_convention` (6 giả thuyết, hoà thì ưu tiên norm1000/xyxy) (commit `d00883a`).
+  - `submission/converter.py`: `to_standard_box`, chốt `INFERRED_SCALE = "norm1000"`, `INFERRED_ORDER = "xyxy"` theo
+    kết quả đo (commit `ff30406`, `ca903e6`).
+  - 3 ảnh probe (damage, POD, invoice), gán gold bằng `annotate_boxes.py`, chạy `run_lab.py probe` trên endpoint thật,
+    ghi `convention_probe.json` và 9 trace đầu tiên của `raw_traces.jsonl` (commit `ff30406`, `ca903e6`).
+  - Báo cáo mục 1 (phần probe) và mục 2 (commit `ff75167`).
+- **Điều đã hiểu được:**
+  - Không được đoán quy ước toạ độ theo tài liệu. Phải đo trên chính endpoint: Qwen3-VL trên server nhóm trả
+    `norm1000/xyxy` với mean IoU 0.59, giả thuyết thứ hai chỉ 0.23. `absolute_pixels` bị loại vì toạ độ model trả
+    (y = 578) vượt chiều cao ảnh server đã resize (448 px).
+  - Một ảnh có thể không phân biệt được giả thuyết: box damage nằm gần tâm ảnh nên đảo trục cho IoU gần như bằng nhau.
+    Kết luận phải dựa vào nhiều ảnh, nhất là ảnh có box lệch khỏi tâm.
+  - IoU thấp chưa chắc là model sai: chất lượng gold ảnh hưởng trực tiếp. Gold invoice ban đầu kéo xuống cả bảng thuế
+    nên IoU chỉ 0.31; khoanh lại sát dòng TOTAL thì lên 0.57, dù model trả đúng box như cũ.
+  - Wilson CI cho mẫu nhỏ: với 2/3 khoảng tin cậy 95% là (0.21, 0.94), quá rộng để kết luận về hệ thống.
+  - `raw_traces.jsonl` là chuỗi hash: chỉ một máy ghi một lúc, chạy xong phải push ngay để người sau nối tiếp.
+- **Khó khăn và cách xử lý:**
+  - Lần probe đầu mean IoU chỉ 0.42 dù quy ước đã rõ. Đối chiếu từng ảnh thì thấy gold khoanh quá rộng (damage gần cả
+    thùng, invoice gồm cả bảng thuế), nên gán lại bằng `--redo` và chạy lại probe; trace mới nối tiếp, không sửa trace cũ.
+  - Ảnh damage vẫn IoU 0.28 vì model chỉ khoanh lỗ thủng còn gold gồm cả vạt băng keo rách. Ghi nhận đây là khác biệt
+    về định nghĩa "vùng hư hại", cần thống nhất khi gán gold cho ảnh main.
+  - Trace probe nằm trên nhánh riêng, nếu người khác chạy model từ `main` sẽ tạo chuỗi hash thứ hai. Đã gộp nhánh vào
+    `main` trước khi nhóm chạy sweep.

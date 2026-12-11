@@ -13,7 +13,7 @@
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
 | TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
+| Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | TODO | TODO | Core Pipeline Lead | TODO |
 | TODO | TODO | Stress Test & QA Lead | TODO |
 
