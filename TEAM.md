@@ -52,13 +52,6 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
   - Ảnh chữ ký ở `pod_01` nhỏ nên gold box chỉ khoảng 0,42% diện tích, sát ngưỡng tối thiểu 0,002. Đã kiểm tra bằng overlay trước khi gán nhãn.
   - `box_errors` do Thành viết nên `enforce_consistency` chưa chạy được với test thật. Đã kiểm thử tạm bằng một hàm thay thế, rồi chạy lại các test public sau khi Thành đẩy mã.
 
-## HoVaTen-MSSV
-
-- Vai trò:
-- Phần đã làm (file / commit):
-- Điều đã hiểu được:
-- Khó khăn và cách xử lý:
-
 ## NguyenThiDung-2A202603508
 
 - **Vai trò:** Stress Test & QA Lead.
