@@ -11,7 +11,7 @@
 
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
-| 1 | TODO | TODO | Infra & Sweep Lead | TODO |
+| 1 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | 2 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py`, `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe và chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | 3 | TODO | TODO | Core Pipeline Lead | TODO |
 | 4 | TODO | TODO | Stress Test & QA Lead | TODO |
@@ -25,6 +25,13 @@ Data & Probe Lead viết `src/lab25/geometry.py` (kể cả `wilson_ci`) và Bư
 INDIVIDUAL — mỗi thành viên tự khai đóng góp và điều đã học.
 
 Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành họ tên không dấu và MSSV của mình, rồi **tự** điền.
+
+## DuongVanCong-2A202603468
+
+- **Vai trò** — Infra & Sweep Lead.
+- **Đóng góp** — Triển khai `Qwen/Qwen3-VL-4B-Instruct` trên Colab T4 và mở endpoint qua ngrok. Kiểm tra kết nối từ PowerShell bằng lệnh `ping`. Chuẩn bị ảnh `submission/images/sweep/sweep_damage.jpg`, cài `find_sweet_spot` trong `src/lab25/sweep.py` và chạy đạt năm kiểm thử liên quan đến sweep.
+- **Phương pháp đánh giá** — Chọn mức `max_pixels` thấp nhất mà box dự đoán vẫn đạt IoU ≥ 0,5 với gold box. So sánh các mức trên cùng ảnh và cùng prompt để giữ nhất quán điều kiện thí nghiệm.
+- **Sự cố và cách xử lý** — Bổ sung các thư viện từ `requirements.txt` khi PowerShell báo thiếu Pillow. Chạy lại `ping` và xác nhận model trả `pong` qua endpoint.
 
 ## HoVaTen-MSSV
 

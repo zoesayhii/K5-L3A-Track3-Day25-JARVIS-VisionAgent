@@ -1,7 +1,7 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
 **Nhóm:** TODO (khớp `group_name` trong group_info.json)  
-**Model & hạ tầng:** TODO (vd: `Qwen/Qwen3-VL-4B-Instruct`, 4-bit NF4, Colab T4, ngrok)  
+**Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct` lượng tử hóa 4-bit trên Colab T4. Máy chủ FastAPI cung cấp API tương thích OpenAI qua ngrok. Kiểm tra kết nối từ PowerShell trả về `pong`.
 
 > Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
 > Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
@@ -12,7 +12,7 @@
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| TODO | TODO | Infra & Sweep Lead | TODO |
+| Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | TODO | TODO | Core Pipeline Lead | TODO |
 | TODO | TODO | Stress Test & QA Lead | TODO |
@@ -86,9 +86,22 @@ geometry/probe/converter pass 14/14.
 
 ## 3. Token-Budget Sweep
 
-TODO: bảng token_sweep.csv; nhận xét max_pixels → visual_tokens / latency / memory.
-**Sweet spot** = max_pixels thấp nhất mà box hư hại còn sống (IoU ≥ 0.5). Đây là cấu hình nhóm khuyến nghị.
-Main và stress không gửi max_pixels, nên các prediction đó chạy ở mặc định của notebook (401408).
+Ảnh `sweep_damage.jpg` có kích thước 1920 × 1038 px. Vùng bằng chứng cần định vị là góc trước bên trái bị móp, gồm mép nắp bị quặp và phần bìa nhăn liền bên dưới.
+
+Thiết kế thí nghiệm giữ nguyên ảnh và prompt ở bốn mức `max_pixels`: `100352`, `200704`, `401408` và `802816`. Ở mỗi mức, các chỉ số dùng để so sánh gồm số visual token, độ trễ, bộ nhớ GPU đỉnh và IoU giữa box dự đoán và gold box.
+
+Sweet spot là mức `max_pixels` thấp nhất đạt IoU ≥ 0,5. Các lượt main và stress sử dụng giá trị mặc định `401408` của notebook.
+
+| `max_pixels` | Visual tokens | Độ trễ (ms) | Bộ nhớ GPU đỉnh (MB) | IoU | Đạt IoU ≥ 0,5 | `trace_id` |
+|---:|---:|---:|---:|---:|:---:|---|
+| 100352 | 91 | 3222,7 | 2876,2 | 0,2636 | Không | `91e00a8bbb9441d7` |
+| 200704 | 190 | 3256,7 | 2903,2 | 0,2633 | Không | `39044ddd81f74552` |
+| 401408 | 364 | 3796,4 | 2949,8 | 0,2630 | Không | `86300597d1ed416d` |
+| 802816 | 760 | 3549,3 | 3079,7 | 0,2651 | Không | `a4724cf449384ac0` |
+
+**Không xác định được sweet spot trong bốn mức đã thử.** Số visual token tăng từ 91 lên 760 và bộ nhớ GPU đỉnh tăng từ 2876,2 lên 3079,7 MB. Độ trễ dao động từ 3222,7 đến 3796,4 ms và đạt đỉnh ở mức `401408`. Mỗi mức được đo một lần trên cùng ảnh, nên chưa đủ dữ liệu để kết luận xu hướng độ trễ.
+
+Box dự đoán ở cả bốn mức bao một phần lớn thùng và rộng hơn gold box `[201, 294, 440, 894]`, vốn tập trung vào cụm móp góc trước bên trái. IoU chỉ dao động từ 0,2630 đến 0,2651. Trên ảnh này, tăng ngân sách ảnh chưa thu hẹp được phạm vi box dự đoán đủ để đạt ngưỡng.
 
 ## 4. Region IoU & Decision Accuracy
 
