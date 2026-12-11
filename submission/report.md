@@ -105,13 +105,29 @@ Box dự đoán ở cả bốn mức bao một phần lớn thùng và rộng h�
 
 ## 4. Region IoU & Decision Accuracy
 
-TODO: bảng per-image (IoU, IoU@0.5, decision, gold, strict joint) cho damage / pod / invoice;
-báo riêng mIoU, IoU@0.5, Decision Accuracy và Strict Joint Pass (kèm 95% Wilson CI).
-Tuỳ chọn — bảng 2×2 (đếm số ảnh main), ô "decision đúng nhưng bằng chứng sai" là lỗi nguy hiểm nhất vì nhìn như đúng (TODO: thay tên ô bằng số ảnh, xoá chữ TODO khi điền):
+Ba ảnh `main` chạy bằng pipeline baseline với `max_pixels` mặc định `401408` (main không có cờ đổi mức này). Gold box lấy từ `gold.jsonl`; box dự đoán lấy từ `raw_response` qua `converter.py` (norm1000, xyxy). IoU tính bằng `geometry.iou`, ngưỡng IoU@0.5.
+
+| Ảnh | Loại | Gold | Dự đoán | IoU | IoU ≥ 0.5 | Decision đúng | Strict joint | `trace_id` |
+|---|---|---|---|---:|:---:|:---:|:---:|---|
+| `dmg_01` | damage | APPROVE | REJECT | 0,709 | Có | Không | Không | `23206a1872d04792` |
+| `inv_01` | invoice | APPROVE | APPROVE | 0,577 | Có | Có | **Có** | `d459f50a7fc447bf` |
+| `pod_01` | pod | APPROVE | REJECT | 0,007 | Không | Không | Không | `11e93746b15a42f1` |
+
+| Chỉ số | Giá trị |
+|---|---|
+| mIoU | 0,431 |
+| IoU@0.5 | 2/3 (95% CI 0.21–0.94) |
+| Decision Accuracy | 1/3 (95% CI 0.06–0.79) |
+| Strict Joint Pass | 1/3 (95% CI 0.06–0.79) |
+
+Với N = 3, các khoảng Wilson rất rộng; kết quả chỉ minh hoạ, chưa đủ kết luận về hệ thống.
+
 | | Box đúng (IoU ≥ 0.5) | Box sai (IoU < 0.5) |
 |---|---|---|
-| Decision đúng | strict pass | **đúng quyết định, sai bằng chứng** |
-| Decision sai | đúng chỗ, sai kết luận | sai cả hai |
+| Decision đúng | 1 ảnh (`inv_01`, strict pass) | 0 ảnh |
+| Decision sai | 1 ảnh (`dmg_01`: đúng chỗ, sai kết luận) | 1 ảnh (`pod_01`: sai cả hai) |
+
+**Nhận xét.** `inv_01` là ca duy nhất đạt cả hai tiêu chí: model đọc đúng "Thanh toán: 66 000", khớp số tiền trong claim, và khoanh đúng dòng tổng tiền (IoU 0,577; box dự đoán `[166, 533, 820, 570]` so với gold `[182, 545, 813, 575]`). `dmg_01` là lỗi nguy hiểm vì vùng bằng chứng đúng (IoU 0,709, box bao phần thùng bị bẹp) nhưng model kết luận "no visible signs of damage ... sealed and intact" và REJECT. Ảnh này chỉ hư hại mức vừa (móp, nhăn, băng keo bong), nên đây là một ca model bỏ qua hư hại nhẹ. `pod_01` được phân tích ở mục 7. `consistency_fix` là `null` ở cả ba dòng, tức pipeline không phải sửa đầu ra của model.
 
 ## 5. Correct Abstention
 
@@ -187,13 +203,23 @@ trừ khi bộ dò dừng sớm. «Nhận xét chênh lệch.»
 
 ## 7. Handwriting Case
 
-TODO: chọn 1 ca liên quan chữ viết tay và GHI RÕ image_id cùng trace_id của nó (vd `inv_01`; ảnh này phải có
-has_handwriting=true trong gold.jsonl). Đính kèm overlay `overlays/<image_id>.png` (vd `![](overlays/inv_01.png)`);
-TA sẽ đối chiếu với overlay do script chấm tự vẽ. Mô tả bằng lời: gold box ở đâu, pred box ở đâu, model đọc ra gì.
-Phân tích nguyên nhân gốc: lỗi độ phân giải / lỗi ngôn ngữ (đọc sai) / lỗi grounding (khoanh lệch), có bằng chứng
-(raw_response, thử lại với max_pixels cao hơn, crop...). Nếu các ca đã kiểm tra đều thành công, báo cáo trung thực
-kết quả và giới hạn mẫu thử; không tạo hoặc bịa lỗi. Phân tích ca thành công có bằng chứng vẫn đáp ứng mục này.
-Main không có cờ `max_pixels`; dùng bảng sweep và `raw_response`, không sửa CLI để chạy lại.
+**Ca được chọn:** `pod_01`, `trace_id` = `11e93746b15a42f1` (`has_handwriting=true`: chữ ký người nhận trên phiếu vận đơn).
+
+![](overlays/pod_01.png)
+
+- **Gold box (xanh):** `[450, 517, 510, 587]`, ô "Chữ ký người nhận" cùng chữ ký viết tay, chiếm khoảng 0,42% diện tích ảnh.
+- **Box dự đoán (đỏ):** `[68, 166, 842, 947]`, bao gần như cả kiện hàng. IoU = 0,007.
+- **Model trả về** (`raw_response`): `decision = REJECT`, lý do "The package is on the ground near a gate, suggesting delivery at the doorstep, but no signature or delivery slip is visible." Gold là APPROVE.
+
+**Kết quả: model sai cả quyết định lẫn vùng bằng chứng.** Model nhận ra gói hàng nằm trước cổng nhưng nói không thấy chữ ký hay phiếu giao, dù chữ ký có trong ảnh.
+
+**Phân tích nguyên nhân (không phải mọi giả thuyết đều kiểm chứng được):**
+1. *Độ phân giải.* Lượt main chạy ở `max_pixels = 401408`. Ảnh 2000 × 1500 bị thu về khoảng 730 × 550 px, tức chữ ký còn khoảng 45 × 40 px, rất ít patch cho nét chữ viết tay mảnh. Đây là nguyên nhân khả dĩ nhưng chưa được chứng minh: bảng sweep ở mục 3 là trên ảnh khác (`sweep_damage`) và IoU gần như không đổi (0,263–0,265) từ 91 đến 760 visual token, nên không có bằng chứng rằng tăng ngân sách sẽ sửa lỗi grounding. Main không có cờ `max_pixels`, nên không chạy lại được ở mức cao hơn.
+2. *Grounding.* Box dự đoán là toàn bộ kiện hàng, không phải một trường nhỏ trên nhãn. Qua cả ba ảnh main, model khoanh tốt vùng lớn (`dmg_01`) hoặc dòng chữ in rõ (`inv_01`), nhưng không định vị được vùng nhỏ viết tay.
+3. *Che thông tin cá nhân (yếu tố gây nhiễu).* Để bảo vệ PII, nhãn vận đơn bị làm mờ (pixelate) trừ vùng chữ ký, nên ảnh nộp không còn trông giống một phiếu giao hàng đọc được. Câu trả lời "no delivery slip is visible" có thể một phần do thay đổi này, và mẫu chỉ có một ảnh nên không tách riêng được tác động đó.
+4. *Ngôn ngữ.* Nhãn là tiếng Việt và chữ ký là nét viết tay không có chữ rõ, nên model không có chữ in nào để dựa vào.
+
+**Đối chiếu:** `inv_01` cũng có chữ viết tay (số "3.917.280" ở đầu hoá đơn) nhưng nó không phải bằng chứng của claim, và model quyết định đúng nhờ dòng tổng tiền in. Như vậy rủi ro lớn nhất nằm ở chữ viết tay nhỏ đóng vai bằng chứng chính. Kết luận dựa trên một ảnh, một lần chạy.
 
 ## 8. Kết luận & hạn chế
 
