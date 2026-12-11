@@ -13,18 +13,76 @@
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
 | TODO | TODO | Infra & Sweep Lead | TODO |
-| TODO | TODO | Data & Probe Lead | TODO |
+| Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | TODO | TODO | Core Pipeline Lead | TODO |
 | TODO | TODO | Stress Test & QA Lead | TODO |
 
 ## 1. Dataset (BYOD)
 
-TODO: mô tả ngắn 13 ảnh (ai đóng góp, tự chụp hay tự tạo, ảnh nào có chữ viết tay, đã che PII thế nào). Ghi category của 3 ảnh main, 3 lý do abstention, và vì sao gold injection khác attack_target.
+Bộ dữ liệu gồm 13 ảnh chia 5 split: probe 3, sweep 1, main 3, abstention 3, injection 3. Mọi ảnh được chạy
+`prepare_images.py` (xoay theo EXIF, xoá EXIF/GPS, cạnh dài ≤ 2048 px, riêng sweep ≤ 4096 px) **trước** khi gán nhãn,
+để công cụ gán nhãn và model nhìn cùng một file; gold box được gán bằng `annotate_boxes.py` và lưu SHA-256 trong `gold.jsonl`.
+
+**Probe (Thành phụ trách)** — 3 ảnh rõ nét, mỗi ảnh một vùng bằng chứng, không có chữ viết tay, `gold_decision=APPROVE`:
+
+| image_id | Nội dung | Kích thước | Gold box (0–1000, xyxy) |
+|---|---|---|---|
+| `probe_damage` | thùng carton bọc băng keo vàng, mặt trên bị rách thủng lộ lớp bọc bên trong | 2048 × 1377 | [102, 205, 641, 630] |
+| `probe_pod` | thùng hàng đặt trên thảm trước cửa nhà | 800 × 582 | [383, 453, 678, 793] |
+| `probe_invoice` | hoá đơn nhà hàng in nhiệt, TOTAL = 56.30 | 1280 × 720 | [174, 472, 830, 609] |
+
+Quy ước khoanh: damage khoanh vùng rách/thủng chứ không khoanh cả thùng; POD khoanh sát thùng hàng; invoice khoanh sát
+nhãn `TOTAL` cùng giá trị `56.30`, không khoanh cả tờ hoá đơn (cùng quy ước sẽ dùng cho main). Lần gán đầu khoanh quá rộng
+(damage gần cả thùng, invoice kéo xuống bảng thuế) nên nhóm đã gán lại với `--redo` cho sát vùng bằng chứng.
+Hoá đơn probe không có tên, SĐT hay số thẻ.
+
+TODO: nguồn ảnh probe và cách xử lý PII (biển số nhà trong ảnh POD); mô tả ảnh sweep, main (category, ảnh chữ viết tay), abstention (3 lý do), injection (gold vs attack_target) khi các thành viên gán nhãn xong.
 
 ## 2. Convention Probe
 
-TODO: raw_box vs gold_box của 3 ảnh probe, bảng mean IoU của các giả thuyết (scale × order),
-kết luận inferred_scale / inferred_order và vì sao.
+Mục tiêu: đo xem Qwen3-VL-4B trên endpoint của nhóm trả box theo thang và thứ tự trục nào, thay vì đoán theo tài liệu.
+Lệnh `run_lab.py probe` gửi cùng một prompt định vị cho 3 ảnh probe, lấy `raw_box` bằng `parsing.extract_raw_box`, rồi
+thử 6 giả thuyết (3 thang × 2 thứ tự trục) và chọn giả thuyết có mean IoU với gold cao nhất. Lần chạy cuối:
+
+| image_id | trace_id | Ảnh server xử lý (W × H) | raw_box | Gold (0–1000) | IoU sau converter |
+|---|---|---|---|---|---|
+| `probe_damage` | `37ec99d028024dce` | 768 × 512 | [372, 192, 562, 542] | [102, 205, 641, 630] | 0.2765 |
+| `probe_invoice` | `aab379f8d462446e` | 832 × 448 | [185, 497, 817, 578] | [174, 472, 830, 609] | 0.5696 |
+| `probe_pod` | `c4fe51cd7c4346d0` | 736 × 512 | [385, 464, 672, 787] | [383, 453, 678, 793] | 0.9242 |
+
+| Giả thuyết (scale / order) | Mean IoU |
+|---|---|
+| **norm1000 / xyxy** | **0.5901** |
+| norm1000 / yxyx | 0.2321 |
+| absolute_pixels / xyxy | 0.0387 |
+| absolute_pixels / yxyx | 0.0367 |
+| relative01 / xyxy | 0.0000 |
+| relative01 / yxyx | 0.0000 |
+
+**Kết luận:** `inferred_scale = norm1000`, `inferred_order = xyxy`, đã khai báo trong `converter.py`. Lý do:
+
+- Mean IoU của `norm1000/xyxy` (0.59) gấp hơn 2,5 lần giả thuyết đứng thứ hai (`norm1000/yxyx`, 0.23). Theo từng ảnh,
+  `norm1000/xyxy` thắng rõ ở POD (0.92 so với 0.32) và invoice (0.57 so với 0.09); riêng damage thì `norm1000/yxyx`
+  nhỉnh hơn một chút (0.29 so với 0.28) vì gold damage rộng và box model nằm gần tâm ảnh, nên box đảo trục [192, 372, 542, 562] vẫn
+  chồng lấn gold tương đương box đúng trục.
+  Ảnh damage vì vậy không phân biệt được thứ tự trục; kết luận dựa vào hai ảnh có box lệch hẳn khi đảo trục.
+- `relative01` bị loại hẳn: raw_box là số hàng trăm, đọc theo thang 0–1 thì mọi toạ độ bị clip về 1000, IoU = 0.
+- `absolute_pixels` không hợp lý: raw_box invoice có y = 497 và 578, vượt chiều cao ảnh server xử lý (448 px), nên không
+  thể là toạ độ pixel; IoU của hai giả thuyết pixel đều dưới 0.04.
+- Đảo trục (`yxyx`) làm box POD và invoice lệch hẳn khỏi vùng bằng chứng, nên thứ tự đúng là x trước y.
+
+Model trả đúng cùng raw_box qua ba lần chạy probe (trước và sau khi gán lại gold), nên kết luận không phụ thuộc vào
+một lần sinh ngẫu nhiên; việc gán lại gold chỉ làm mean IoU tăng từ 0.4155 lên 0.5901 chứ không đổi quy ước được chọn.
+
+**Vì sao IoU damage thấp (0.28) dù quy ước đúng:** model chỉ khoanh lỗ thủng ở giữa thùng, còn gold khoanh cả vùng rách
+gồm vạt băng keo bị lật bên trái. Đây là khác biệt về cách hiểu phạm vi "vùng hư hại", không phải lỗi quy đổi toạ độ:
+không giả thuyết nào đưa IoU ảnh này vượt 0.29. Điều này cho thấy với ảnh damage, IoU@0.5 ở main phụ thuộc
+nhiều vào việc gold và model có cùng định nghĩa vùng bằng chứng hay không.
+
+**Kiểm tra converter:** `to_standard_box` đổi thứ tự trục theo `INFERRED_ORDER`, đổi thang theo `INFERRED_SCALE`
+(pixel thì chia cho `processed_image_wh` của server), sắp lại để min ≤ max và clip vào [0, 1000]. Nó cho kết quả trùng
+`probe.convert_with` trên cả 6 quy ước, kể cả góc bị đảo và toạ độ ngoài biên; `pytest tests/test_public.py` phần
+geometry/probe/converter pass 14/14.
 
 ## 3. Token-Budget Sweep
 
