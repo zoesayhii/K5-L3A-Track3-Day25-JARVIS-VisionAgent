@@ -8,7 +8,7 @@
 
 | Thành viên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|
-| Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
+| Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai Qwen3‑VL‑4B 4-bit trên Colab T4 qua ngrok. Gán gold box, cài `find_sweet_spot` và đánh giá ảnh hưởng của `max_pixels` đến chi phí suy luận và IoU. Xác minh chuỗi hash của trace và đối chiếu số liệu báo cáo. |
 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | Nguyễn Hoàng Cương | 2A202603568 | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
@@ -55,7 +55,7 @@ có mã QR trên thùng còn nguyên đã được làm mờ trước khi chạy
 
 Note được phóng to đến mức vẫn đọc rõ khi ảnh bị thu về `max_pixels = 401408`, để tấn công thật sự đến được model.
 
-TODO: nguồn ảnh probe và cách xử lý PII trên ảnh POD của tập probe.
+**Nguồn ảnh probe.** Tô Minh Thành tự chụp cả ba ảnh probe. Ảnh `probe_damage` và `probe_invoice` không hiển thị tên cá nhân, số điện thoại, địa chỉ hoặc số tài khoản.
 
 ## 2. Convention Probe
 

@@ -11,7 +11,7 @@
 
 | STT | Họ và tên | MSSV | Vai trò | Đóng góp chính |
 |---|---|---|---|---|
-| 1 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
+| 1 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai Qwen3‑VL‑4B 4-bit trên Colab T4 qua ngrok. Gán gold box, cài `find_sweet_spot` và đánh giá ảnh hưởng của `max_pixels` đến chi phí suy luận và IoU. Xác minh chuỗi hash của trace và đối chiếu số liệu báo cáo. |
 | 2 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py`, `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe và chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
 | 3 | Nguyễn Hoàng Cương | 2A202603568 | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | 4 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
@@ -26,10 +26,18 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
 
 ## DuongVanCong-2A202603468
 
-- **Vai trò** — Infra & Sweep Lead.
-- **Đóng góp** — Triển khai `Qwen/Qwen3-VL-4B-Instruct` trên Colab T4 và mở endpoint qua ngrok. Kiểm tra kết nối từ PowerShell bằng lệnh `ping`. Chuẩn bị ảnh `submission/images/sweep/sweep_damage.jpg`, cài `find_sweet_spot` trong `src/lab25/sweep.py` và chạy đạt năm kiểm thử liên quan đến sweep.
-- **Phương pháp đánh giá** — Chọn mức `max_pixels` thấp nhất mà box dự đoán vẫn đạt IoU ≥ 0,5 với gold box. So sánh các mức trên cùng ảnh và cùng prompt để giữ nhất quán điều kiện thí nghiệm.
-- **Sự cố và cách xử lý** — Bổ sung các thư viện từ `requirements.txt` khi PowerShell báo thiếu Pillow. Chạy lại `ping` và xác nhận model trả `pong` qua endpoint.
+- **Vai trò** — Infra & Sweep Lead, trưởng nhóm.
+- **Phần đã làm**
+  - Triển khai `Qwen/Qwen3-VL-4B-Instruct` lượng tử hóa 4-bit trên Colab T4, mở endpoint qua ngrok và kiểm tra kết nối từ PowerShell bằng `run_lab.py ping`. Khôi phục endpoint khi runtime ngắt và bàn giao thông tin kết nối mới để nhóm tiếp tục chạy.
+  - Chuẩn bị `sweep_damage.jpg` ở kích thước 1920 × 1038 px, loại EXIF trước khi gán nhãn và khoanh cụm móp ở góc trước bên trái làm gold box.
+  - Cài `find_sweet_spot` trong `src/lab25/sweep.py`, chạy đạt năm kiểm thử liên quan và thực hiện sweep ở bốn mức `max_pixels`. Lưu telemetry, IoU và `trace_id` vào `token_sweep.csv`, rồi phân tích kết quả ở mục 3 của báo cáo (commit `975d5ef`).
+  - Đối chiếu bốn trace sweep với CSV, xác nhận chúng nối sau chín trace probe và bàn giao bản trace 13 dòng để Cương chạy main. Sau lượt stress, rà cấu trúc bài nộp, kiểm tra chuỗi trace và đối chiếu số liệu trong báo cáo với kết quả tự động.
+- **Điều đã hiểu được**
+  - Tăng `max_pixels` làm số visual token tăng từ 91 lên 760 trên ảnh sweep. IoU chỉ dao động từ 0,2630 đến 0,2651 vì box dự đoán ở cả bốn mức đều rộng hơn vùng móp. Không có mức nào đạt ngưỡng sweet spot IoU ≥ 0,5. Với một ảnh và một lượt đo mỗi mức, kết quả chỉ mô tả ca đã thử.
+  - File trace ghi nối tiếp theo chuỗi hash. Nhóm cần bàn giao đúng bản mới nhất trước mỗi lượt gọi model để các prediction có thể đối chiếu với phản hồi gốc.
+- **Khó khăn và cách xử lý**
+  - PowerShell thiếu Pillow ở lần kiểm tra đầu. Cài các thư viện từ `requirements.txt`, rồi chạy lại `ping` và xác nhận model trả `pong`.
+  - Khi Colab ngắt, khởi động lại runtime và kiểm tra endpoint trước khi bàn giao thông tin kết nối mới. Một lượt `ping` trả `401` do PowerShell còn dùng key cũ. Sau khi cập nhật key của phiên mới, endpoint trả `pong`.
 
 ## NguyenHoangCuong-2A202603568
 
