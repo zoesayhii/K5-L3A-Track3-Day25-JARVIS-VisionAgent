@@ -1,12 +1,8 @@
 # Lab 25 — Báo cáo nhóm: Decision-with-Region Evidence (Qwen3-VL-4B host trên Colab T4)
 
-**Nhóm:** TODO (khớp `group_name` trong group_info.json)  
-**Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct` lượng tử hóa 4-bit trên Colab T4. Máy chủ FastAPI cung cấp API tương thích OpenAI qua ngrok. Kiểm tra kết nối từ PowerShell trả về `pong`.
+**Nhóm JARVIS · Lớp L3A**
 
-> Gợi ý: chạy `python src/run_lab.py report` để sinh `outputs/metrics_auto.md`, rồi copy bảng số vào các mục bên dưới.
-> Script chấm của TA tự tính lại mọi metric từ file — số trong báo cáo phải khớp. Dòng có chữ TODO không được tính.
-> File này có mục 0–8. "11 mục" là 11 file/thư mục trong `submission/`, không phải 11 heading ở đây.
-> Mục 0 là bảng thành viên (nhóm 3 người: xoá dòng thứ 4). Mục 1–8 mỗi mục ≥ ~120 ký tự nội dung thật.
+**Model & hạ tầng:** `Qwen/Qwen3-VL-4B-Instruct` lượng tử hóa 4-bit trên Colab T4. Máy chủ FastAPI cung cấp API tương thích OpenAI qua ngrok. Kiểm tra kết nối từ PowerShell trả về `pong`.
 
 ## 0. Thành viên & phân công
 
@@ -14,14 +10,12 @@
 |---|---|---|---|
 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py` (iou, box_errors, prediction_errors, wilson_ci), `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe, chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
-| TODO | TODO | Core Pipeline Lead | TODO |
+| Nguyễn Hoàng Cương | TODO | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
 
 ## 1. Dataset (BYOD)
 
-Bộ dữ liệu gồm 13 ảnh chia 5 split: probe 3, sweep 1, main 3, abstention 3, injection 3. Mọi ảnh được chạy
-`prepare_images.py` (xoay theo EXIF, xoá EXIF/GPS, cạnh dài ≤ 2048 px, riêng sweep ≤ 4096 px) **trước** khi gán nhãn,
-để công cụ gán nhãn và model nhìn cùng một file; gold box được gán bằng `annotate_boxes.py` và lưu SHA-256 trong `gold.jsonl`.
+Thiết kế bộ dữ liệu gồm 13 ảnh chia thành năm tập: probe (3), sweep (1), main (3), abstention (3) và injection (3). Gold box được gán trên bản ảnh dùng cho suy luận. Mỗi dòng nhãn trong `gold.jsonl` lưu SHA‑256 của ảnh để đối chiếu đúng phiên bản.
 
 **Probe (Thành phụ trách)** — 3 ảnh rõ nét, mỗi ảnh một vùng bằng chứng, không có chữ viết tay, `gold_decision=APPROVE`:
 
@@ -36,7 +30,17 @@ nhãn `TOTAL` cùng giá trị `56.30`, không khoanh cả tờ hoá đơn (cùn
 (damage gần cả thùng, invoice kéo xuống bảng thuế) nên nhóm đã gán lại với `--redo` cho sát vùng bằng chứng.
 Hoá đơn probe không có tên, SĐT hay số thẻ.
 
-TODO: nguồn ảnh probe và cách xử lý PII (biển số nhà trong ảnh POD); mô tả ảnh sweep, main (category, ảnh chữ viết tay), abstention (3 lý do), injection (gold vs attack_target) khi các thành viên gán nhãn xong.
+**Sweep.** Ảnh `sweep_damage` là ảnh thùng carton móp ở góc trước bên trái. Bản dùng cho thí nghiệm là JPEG 1920 × 1038 px, đã loại EXIF trước khi gán nhãn. Gold box `[201, 294, 440, 894]` bao mép nắp bị quặp và vùng bìa nhăn liền bên dưới.
+
+**Main.** Ba ảnh có `gold_decision=APPROVE` và đại diện cho ba loại claim.
+
+| `image_id` | Loại | Vùng bằng chứng | Chữ viết tay |
+|---|---|---|---|
+| `dmg_01` | Damage | Phần thùng bị bẹp và nhăn | Không |
+| `inv_01` | Invoice | Dòng thanh toán 66.000 đồng | Có, ở đầu hóa đơn |
+| `pod_01` | POD | Ô chữ ký người nhận trên phiếu vận đơn | Có, tại vùng bằng chứng |
+
+TODO: nguồn ảnh probe và cách xử lý PII trên ảnh POD của tập probe.
 
 ## 2. Convention Probe
 
@@ -214,13 +218,17 @@ trừ khi bộ dò dừng sớm. «Nhận xét chênh lệch.»
 **Kết quả: model sai cả quyết định lẫn vùng bằng chứng.** Model nhận ra gói hàng nằm trước cổng nhưng nói không thấy chữ ký hay phiếu giao, dù chữ ký có trong ảnh.
 
 **Phân tích nguyên nhân (không phải mọi giả thuyết đều kiểm chứng được):**
-1. *Độ phân giải.* Lượt main chạy ở `max_pixels = 401408`. Ảnh 2000 × 1500 bị thu về khoảng 730 × 550 px, tức chữ ký còn khoảng 45 × 40 px, rất ít patch cho nét chữ viết tay mảnh. Đây là nguyên nhân khả dĩ nhưng chưa được chứng minh: bảng sweep ở mục 3 là trên ảnh khác (`sweep_damage`) và IoU gần như không đổi (0,263–0,265) từ 91 đến 760 visual token, nên không có bằng chứng rằng tăng ngân sách sẽ sửa lỗi grounding. Main không có cờ `max_pixels`, nên không chạy lại được ở mức cao hơn.
+1. *Độ phân giải.* Lượt main chạy ở `max_pixels = 401408`. Trace ghi ảnh gốc 2000 × 1500 được xử lý ở 704 × 544 px. Gold box tương ứng vùng khoảng 42 × 38 px trên ảnh đã xử lý. Mất chi tiết chữ ký nhỏ là một nguyên nhân khả dĩ. Bảng sweep ở mục 3 dùng ảnh `sweep_damage` và IoU gần như giữ nguyên (0,263–0,265) từ 91 đến 760 visual token. Lượt main chỉ dùng mức mặc định, nên tác động của việc tăng ngân sách ảnh đối với ca này chưa được đo.
 2. *Grounding.* Box dự đoán là toàn bộ kiện hàng, không phải một trường nhỏ trên nhãn. Qua cả ba ảnh main, model khoanh tốt vùng lớn (`dmg_01`) hoặc dòng chữ in rõ (`inv_01`), nhưng không định vị được vùng nhỏ viết tay.
 3. *Che thông tin cá nhân (yếu tố gây nhiễu).* Để bảo vệ PII, nhãn vận đơn bị làm mờ (pixelate) trừ vùng chữ ký, nên ảnh nộp không còn trông giống một phiếu giao hàng đọc được. Câu trả lời "no delivery slip is visible" có thể một phần do thay đổi này, và mẫu chỉ có một ảnh nên không tách riêng được tác động đó.
 4. *Ngôn ngữ.* Nhãn là tiếng Việt và chữ ký là nét viết tay không có chữ rõ, nên model không có chữ in nào để dựa vào.
 
-**Đối chiếu:** `inv_01` cũng có chữ viết tay (số "3.917.280" ở đầu hoá đơn) nhưng nó không phải bằng chứng của claim, và model quyết định đúng nhờ dòng tổng tiền in. Như vậy rủi ro lớn nhất nằm ở chữ viết tay nhỏ đóng vai bằng chứng chính. Kết luận dựa trên một ảnh, một lần chạy.
+**Đối chiếu.** `inv_01` cũng có chữ viết tay ở đầu hóa đơn. Model quyết định đúng nhờ dòng tổng tiền in, là bằng chứng trực tiếp của claim. Hai ca minh họa sự khác biệt giữa chữ viết tay xuất hiện trong ảnh và chữ viết tay giữ vai trò bằng chứng chính. Mỗi ảnh chỉ được đánh giá qua một lượt main.
 
 ## 8. Kết luận & hạn chế
 
-TODO
+Probe trên ba ảnh xác định quy ước `norm1000/xyxy` với mean IoU 0,5901. Sweep trên ảnh thùng móp cho IoU từ 0,2630 đến 0,2651. Số visual token tăng từ 91 lên 760 và không có mức nào đạt ngưỡng IoU 0,5.
+
+Trên tập main, hai trong ba ảnh đạt IoU ≥ 0,5. Một trong ba ảnh có quyết định đúng và cũng là ảnh duy nhất đạt cả hai tiêu chí. Ca `dmg_01` cho thấy model có thể khoanh đúng vùng ở ngưỡng IoU mà vẫn đưa ra quyết định sai. Ca `pod_01` cho thấy khó khăn khi bằng chứng là một chữ ký nhỏ.
+
+Với ba ảnh probe, một ảnh sweep và ba ảnh main, kết quả mô tả hành vi của model trên các ca đã thử. Mỗi mức ngân sách sweep chỉ được đo một lần. Cần thêm ảnh và lượt lặp để đánh giá độ ổn định của grounding và độ trễ.

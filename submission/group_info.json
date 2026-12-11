@@ -1,9 +1,9 @@
 {
-  "group_name": "TODO",
+  "group_name": "JARVIS",
   "members": [
     {"name": "Dương Văn Công", "student_id": "2A202603468", "role": "Infra & Sweep Lead"},
     {"name": "Tô Minh Thành", "student_id": "2A202603439", "role": "Data & Probe Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Core Pipeline Lead"},
+    {"name": "Nguyễn Hoàng Cương", "student_id": "TODO", "role": "Core Pipeline Lead"},
     {"name": "Nguyễn Thị Dung", "student_id": "2A202603508", "role": "Stress Test & QA Lead"}
   ]
 }
