@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 1 | Dương Văn Công | 2A202603468 | Infra & Sweep Lead | Triển khai và kiểm tra endpoint, chuẩn bị ảnh sweep, cài đặt và kiểm thử hàm chọn ngân sách ảnh. |
 | 2 | Tô Minh Thành | 2A202603439 | Data & Probe Lead | `geometry.py`, `probe.py`, `converter.py`; 3 ảnh probe + gold; chạy probe và chốt quy ước norm1000/xyxy; báo cáo mục 1–2 |
-| 3 | Nguyễn Hoàng Cương | TODO | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
+| 3 | Nguyễn Hoàng Cương | 2A202603568 | Core Pipeline Lead | Triển khai kiểm tra nhất quán và overlay, chuẩn bị và gán nhãn ba ảnh main, chạy model và phân tích kết quả ở mục 4, 7. |
 | 4 | Nguyễn Thị Dung | 2A202603508 | Stress Test & QA Lead | `DEFENDED_SYSTEM_PROMPT` (Zero-Trust) trong `prompts.py`; script rà soát `src/qa_check.py`; ảnh + gold abstention/injection; chạy stress (baseline + defended); báo cáo mục 5–6, tổng hợp report |
 
 Data & Probe Lead viết `src/lab25/geometry.py` (kể cả `wilson_ci`) và Bước 3. Core Pipeline Lead viết `enforce_consistency`, chạy main/overlay, và soạn mục 7 (ca chữ viết tay) của report. Stress Test & QA Lead viết `DEFENDED_SYSTEM_PROMPT` và các mục còn lại của report.
@@ -49,7 +49,8 @@ Mỗi thành viên sao chép mục mẫu bên dưới, đổi tiêu đề thành
     protocol gold, hash chain, liên kết prediction–trace và tái dựng box qua converter, tóm tắt abstention/ASR tách
     `attack_target` và INVALID kèm Wilson CI, report hết TODO, dò key/token. Đã kiểm thử trên bộ mock và bộ mock bị sửa tay.
   - Khung báo cáo mục 5–6.
-  - TODO: ảnh + gold abstention/injection, chạy stress, điền số liệu mục 5–6 (ghi commit khi xong).
+  - 6 ảnh abstention/injection + gold (`gold.jsonl`), chạy `run_lab.py stress` (baseline + defended), điền mục 5–6 và phần
+    abstention/injection của mục 1.
 - **Điều đã hiểu được:** TODO (tự viết)
 - **Khó khăn và cách xử lý:** TODO (tự viết)
 
